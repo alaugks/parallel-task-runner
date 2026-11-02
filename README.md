@@ -171,8 +171,9 @@ public class Application {
         // Runs only the tasks implementing MidnightTask
         // (CleanupTempFilesTask, RefreshCacheTask)
         taskRunner.runAll(MidnightTask.class);
-
-        // Runs only the tasks implementing NoonTask (SendMessageTask)
+		
+        // Runs only the tasks implementing NoonTask 
+        // (SendMessageTask)
         taskRunner.runAll(NoonTask.class);
     }
 }
