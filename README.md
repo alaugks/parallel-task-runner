@@ -164,20 +164,24 @@ public class Application {
             new RefreshCacheTask()
         );
 
-        TaskRunner taskRunner = TaskRunner.builder(tasks)
+        try (TaskRunner taskRunner = TaskRunner.builder(tasks)
             .poolSize(4) // optional, default: 10
-            .build();
+            .build()) {
 
-        // Runs only the tasks implementing MidnightTask
-        // (CleanupTempFilesTask, RefreshCacheTask)
-        taskRunner.runAll(MidnightTask.class);
-		
-        // Runs only the tasks implementing NoonTask 
-        // (SendMessageTask)
-        taskRunner.runAll(NoonTask.class);
+            // Runs only the tasks implementing MidnightTask
+            // (CleanupTempFilesTask, RefreshCacheTask)
+            taskRunner.runAll(MidnightTask.class);
+
+            // Runs only the tasks implementing NoonTask
+            // (SendMessageTask)
+            taskRunner.runAll(NoonTask.class);
+        }
     }
 }
 ```
+
+`TaskRunner` implements `AutoCloseable`. Close it when you are done, because its
+pool threads keep the JVM alive until then.
 
 ## Usage with Spring
 
@@ -241,6 +245,10 @@ public class TaskRunnerConfig {
     }
 }
 ```
+
+Spring calls `close()` on the bean when the application context shuts down, so
+no further configuration is needed. The shutdown waits until all submitted tasks
+have finished.
 
 ### Run tasks on a schedule
 
@@ -316,6 +324,12 @@ public void runNoon() {
   original exception is its cause). If the calling thread is interrupted, the
   interrupt flag is restored and a `TaskRunnerRuntimeException` is thrown.
   Tasks that are already running are not cancelled.
+- **Closing:** `close()` shuts down the thread pool and blocks until all
+  submitted tasks have finished, including queued ones. There is no timeout, so
+  a task that never returns blocks `close()`. If the calling thread is
+  interrupted while waiting, running tasks are interrupted and queued tasks are
+  dropped. Calling `runAll` on a closed runner throws a
+  `TaskRunnerRuntimeException`.
 - **Logging:** task start is logged at `DEBUG` via SLF4J under the
   `io.github.alaugks.taskrunner.TaskRunner` logger.
 

@@ -8,14 +8,18 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 
 /**
  * Runs {@link TaskRunnerInterface} tasks in parallel on a fixed thread pool.
+ *
+ * <p>The pool threads keep the JVM alive until the runner is {@linkplain #close() closed}.
  */
-public class TaskRunner {
+public class TaskRunner implements AutoCloseable {
 
 	/** Default number of threads in the pool. */
 	public static final int DEFAULT_POOL_SIZE = 10;
@@ -44,21 +48,27 @@ public class TaskRunner {
 	 *
 	 * @param taskClass the type of tasks to run
 	 * @param <T>       the task type
-	 * @throws TaskRunnerRuntimeException if a task fails or the waiting thread is interrupted
+	 * @throws TaskRunnerRuntimeException if a task fails, the waiting thread is interrupted or the
+	 *                                    runner is closed
 	 */
 	public <T extends TaskRunnerInterface> void runAll(Class<T> taskClass) throws TaskRunnerRuntimeException {
-		List<? extends Future<?>> futures = this.tasks.stream()
-			.filter(taskClass::isInstance)
-			.map(taskClass::cast)
-			.map(task -> executor.submit(() -> {
-				String threadName = "task-" + task.getClass().getSimpleName() + "-" + Thread.currentThread().getId();
-				Thread.currentThread().setName(threadName);
+		List<? extends Future<?>> futures;
+		try {
+			futures = this.tasks.stream()
+				.filter(taskClass::isInstance)
+				.map(taskClass::cast)
+				.map(task -> executor.submit(() -> {
+					String threadName = "task-" + task.getClass().getSimpleName() + "-" + Thread.currentThread().getId();
+					Thread.currentThread().setName(threadName);
 
-				logger.debug("Running in thread: {}", threadName);
+					logger.debug("Running in thread: {}", threadName);
 
-				task.run();
-			}))
-			.toList();
+					task.run();
+				}))
+				.toList();
+		} catch (RejectedExecutionException e) {
+			throw new TaskRunnerRuntimeException(e);
+		}
 
 		for (Future<?> future : futures) {
 			try {
@@ -68,6 +78,43 @@ public class TaskRunner {
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				throw new TaskRunnerRuntimeException(e);
+			}
+		}
+	}
+
+	/**
+	 * Shuts down the thread pool and waits until all submitted tasks have finished, including
+	 * those still queued. There is no timeout, so a task that never returns blocks this method.
+	 *
+	 * <p>If the calling thread is interrupted while waiting, the running tasks are interrupted,
+	 * queued tasks are dropped, and the interrupt flag is restored once the pool has terminated.
+	 * Calling this method more than once has no further effect.
+	 */
+	@Override
+	public void close() {
+		this.executor.shutdown();
+
+		if (this.awaitTerminationUninterruptibly()) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/**
+	 * Waits until the executor has terminated. If the thread is interrupted meanwhile,
+	 * running tasks are cancelled via {@code shutdownNow()} and waiting continues.
+	 *
+	 * @return {@code true} if the thread was interrupted while waiting
+	 */
+	private boolean awaitTerminationUninterruptibly() {
+		boolean interrupted = false;
+		while (true) {
+			try {
+				if (this.executor.awaitTermination(1, TimeUnit.DAYS)) {
+					return interrupted;
+				}
+			} catch (InterruptedException e) {
+				interrupted = true;
+				this.executor.shutdownNow();
 			}
 		}
 	}
