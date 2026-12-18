@@ -87,35 +87,21 @@ public class TaskRunner implements AutoCloseable {
 	 * those still queued. There is no timeout, so a task that never returns blocks this method.
 	 *
 	 * <p>If the calling thread is interrupted while waiting, the running tasks are interrupted,
-	 * queued tasks are dropped, and the interrupt flag is restored once the pool has terminated.
+	 * queued tasks are dropped, the interrupt flag is restored, and this method returns without
+	 * waiting any further, so tasks that ignore the interrupt may still be running.
 	 * Calling this method more than once has no further effect.
 	 */
 	@Override
 	public void close() {
 		this.executor.shutdown();
 
-		if (this.awaitTerminationUninterruptibly()) {
-			Thread.currentThread().interrupt();
-		}
-	}
-
-	/**
-	 * Waits until the executor has terminated. If the thread is interrupted meanwhile,
-	 * running tasks are cancelled via {@code shutdownNow()} and waiting continues.
-	 *
-	 * @return {@code true} if the thread was interrupted while waiting
-	 */
-	private boolean awaitTerminationUninterruptibly() {
-		boolean interrupted = false;
-		while (true) {
-			try {
-				if (this.executor.awaitTermination(1, TimeUnit.DAYS)) {
-					return interrupted;
-				}
-			} catch (InterruptedException e) {
-				interrupted = true;
-				this.executor.shutdownNow();
+		try {
+			while (!this.executor.awaitTermination(1, TimeUnit.DAYS)) {
+				// keep waiting until all tasks have finished
 			}
+		} catch (InterruptedException e) {
+			this.executor.shutdownNow();
+			Thread.currentThread().interrupt();
 		}
 	}
 
