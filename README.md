@@ -37,7 +37,7 @@ to the runner once and decide per call which group runs.
 
 ## Requirements
 
-- Java 17+
+- Java 21+
 - `slf4j-api` (the only dependency)
 - Spring is optional. The Spring examples below use Spring Boot 4.x.
 

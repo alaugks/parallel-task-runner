@@ -9,7 +9,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
-import java.util.concurrent.TimeUnit;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,22 +86,12 @@ public class TaskRunner implements AutoCloseable {
 	 * those still queued. There is no timeout, so a task that never returns blocks this method.
 	 *
 	 * <p>If the calling thread is interrupted while waiting, the running tasks are interrupted,
-	 * queued tasks are dropped, the interrupt flag is restored, and this method returns without
-	 * waiting any further, so tasks that ignore the interrupt may still be running.
+	 * queued tasks are dropped, and the interrupt flag is restored once the pool has terminated.
 	 * Calling this method more than once has no further effect.
 	 */
 	@Override
 	public void close() {
-		this.executor.shutdown();
-
-		try {
-			while (!this.executor.awaitTermination(1, TimeUnit.DAYS)) {
-				// keep waiting until all tasks have finished
-			}
-		} catch (InterruptedException e) {
-			this.executor.shutdownNow();
-			Thread.currentThread().interrupt();
-		}
+		this.executor.close();
 	}
 
 	/**

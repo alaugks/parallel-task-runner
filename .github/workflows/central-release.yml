@@ -23,7 +23,7 @@ jobs:
         with:
           distribution: 'temurin'
           java-package: 'jdk'
-          java-version: '17'
+          java-version: '21'
           check-latest: true
           server-id: 'central'
           server-username-env-var: 'CENTRAL_USERNAME'
