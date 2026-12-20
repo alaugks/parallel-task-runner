@@ -3,7 +3,7 @@ run-name: "Test and Static Code Analyze [${{ github.ref_name }}]"
 on:
   push:
     branches:
-      - snapshot
+      - 'snapshot**'
   workflow_dispatch:
 permissions:
   contents: read
