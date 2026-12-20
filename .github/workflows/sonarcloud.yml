@@ -49,17 +49,18 @@ jobs:
         run: mvn javadoc:javadoc
 
       - name: SonarCloud analyze
-        run: |
-          mvn -B verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar \
-            -Dsonar.projectName=${{ vars.SONAR_PROJECT_NAME }} \
-            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }} \
-            -Dsonar.branch.name=${{ github.ref_name }} \
-            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }} \
-            -Dsonar.host.url=${{ vars.SONAR_HOST_URL }} \
-            -Dsonar.coverage.jacoco.xmlReportPaths=${{ vars.SONAR_COVERAGE_JACOCO_XML_REPORT_PATHS }} \
-            -Dsonar.sources=${{ vars.SONAR_SOURCES }} \
-            -Dsonar.tests=${{ vars.SONAR_TESTS }} \
-            -Dsonar.exclusions=${{ vars.SONAR_EXCLUSIONS }} \
-            -Dsonar.java.binaries=${{ vars.SONAR_JAVA_BINARIES }} \
-            -Dsonar.coverage.exclusions=${{ vars.SONAR_COVERAGE_EXCLUSIONS }} \
-            -Dsonar.java.source=21
+        uses: SonarSource/sonarqube-scan-action@df8fcbf68e4d0aa897a60b23717c13dec6bfe079 # v9.0.0
+        env:
+          SONAR_HOST_URL: ${{ vars.SONAR_HOST_URL }}
+        with:
+          args: >
+            -Dsonar.projectName=${{ vars.SONAR_PROJECT_NAME }}
+            -Dsonar.projectKey=${{ vars.SONAR_PROJECT_KEY }}
+            -Dsonar.organization=${{ vars.SONAR_ORGANIZATION }}
+            -Dsonar.coverage.jacoco.xmlReportPaths=${{ vars.SONAR_COVERAGE_JACOCO_XML_REPORT_PATHS }}
+            -Dsonar.sources=${{ vars.SONAR_SOURCES }}
+            -Dsonar.tests=${{ vars.SONAR_TESTS }}
+            -Dsonar.exclusions=${{ vars.SONAR_EXCLUSIONS }}
+            -Dsonar.java.binaries=${{ vars.SONAR_JAVA_BINARIES }}
+            -Dsonar.coverage.exclusions=${{ vars.SONAR_COVERAGE_EXCLUSIONS }}
+            -Dsonar.java.source=17
